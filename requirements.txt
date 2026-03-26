@@ -1,0 +1,22 @@
+# Graph database
+neo4j==5.27.0
+
+# Pipeline orchestration
+prefect==3.3.7
+
+# Local LLM
+ollama==0.4.7
+
+# HTTP & crawling
+feedparser==6.0.11
+httpx==0.28.1
+beautifulsoup4==4.13.3
+
+# Data validation & settings
+pydantic==2.11.1
+pydantic-settings==2.8.1
+python-dotenv==1.1.0
+
+# Google Sheets backup
+gspread==6.1.4
+google-auth==2.38.0

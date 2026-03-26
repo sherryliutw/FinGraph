@@ -1,0 +1,56 @@
+# ─── Environment & secrets ───────────────────────────────────────────────────
+.env
+*.env
+config/google_service_account.json
+
+# ─── Python ──────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+*.whl
+pip-wheel-metadata/
+
+# ─── Virtual environments ────────────────────────────────────────────────────
+.venv/
+venv/
+env/
+ENV/
+.python-version
+
+# ─── Testing & coverage ──────────────────────────────────────────────────────
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# ─── Type checking ───────────────────────────────────────────────────────────
+.mypy_cache/
+.pyright/
+
+# ─── IDEs ────────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.iml
+
+# ─── macOS ───────────────────────────────────────────────────────────────────
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# ─── Docker ──────────────────────────────────────────────────────────────────
+docker/data/
+
+# ─── Logs ────────────────────────────────────────────────────────────────────
+*.log
+logs/
+
+# ─── Data ────────────────────────────────────────────────────────────────────
+# Keep the placeholder CSV but ignore any real downloaded data dumps
+data/*.json
+data/*.parquet
