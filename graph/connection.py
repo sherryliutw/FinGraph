@@ -31,6 +31,7 @@ class Neo4jConnection:
             settings.neo4j_uri,
             auth=(settings.neo4j_username, settings.neo4j_password),
         )
+        self._database: str = settings.neo4j_database
 
     # ── lifecycle ─────────────────────────────────────────────────────────────
 
@@ -61,10 +62,10 @@ class Neo4jConnection:
         cypher: str,
         parameters: dict[str, Any] | None = None,
         *,
-        database: str = "neo4j",
+        database: str | None = None,
     ) -> list[Record]:
         """Run a read query and return all records."""
-        with self._driver.session(database=database) as session:
+        with self._driver.session(database=database or self._database) as session:
             return list(session.run(cypher, parameters or {}))
 
     def write(
@@ -72,10 +73,10 @@ class Neo4jConnection:
         cypher: str,
         parameters: dict[str, Any] | None = None,
         *,
-        database: str = "neo4j",
+        database: str | None = None,
     ) -> list[Record]:
         """Run a write query inside an explicit write transaction."""
-        with self._driver.session(database=database) as session:
+        with self._driver.session(database=database or self._database) as session:
             return list(session.execute_write(_run_tx, cypher, parameters or {}))
 
     def write_many(
@@ -83,10 +84,10 @@ class Neo4jConnection:
         cypher: str,
         rows: list[dict[str, Any]],
         *,
-        database: str = "neo4j",
+        database: str | None = None,
     ) -> None:
         """Batch-execute a parameterised write query for each row in rows."""
-        with self._driver.session(database=database) as session:
+        with self._driver.session(database=database or self._database) as session:
             for row in rows:
                 session.execute_write(_run_tx, cypher, row)
 

@@ -10,16 +10,32 @@ class Settings(BaseSettings):
     )
 
     # Neo4j
-    neo4j_uri: str = Field(..., description="Neo4j Aura connection URI (bolt+ssc://...)")
+    neo4j_uri: str = Field(..., description="Neo4j Aura connection URI")
     neo4j_username: str = Field(default="neo4j")
     neo4j_password: str = Field(..., description="Neo4j Aura password")
+    neo4j_database: str = Field(default="neo4j", description="Neo4j database name (Aura uses instance ID)")
 
-    # Ollama (local LLM — Qwen 3 8B)
+    # Ollama (local LLM — Qwen 3.5 9B)
     ollama_base_url: str = Field(default="http://localhost:11434")
-    ollama_model: str = Field(default="qwen3:8b")
+    ollama_model: str = Field(default="mistral:7b")
 
-    # Anthropic (Claude Sonnet — query-time reasoning only)
-    anthropic_api_key: str = Field(..., description="Anthropic API key")
+    # Extraction provider — ollama (local Mistral) or openai (cloud, for CI)
+    extraction_provider: str = Field(
+        default="ollama", description="Extraction provider: ollama | openai"
+    )
+    extraction_openai_model: str = Field(
+        default="gpt-4o-mini", description="OpenAI model used when extraction_provider=openai"
+    )
+
+    # Query-time reasoning LLM provider: "openai" or "anthropic"
+    llm_provider: str = Field(default="openai", description="Query LLM provider: openai | anthropic")
+
+    # OpenAI (default query-time reasoning)
+    openai_api_key: str = Field(default="", description="OpenAI API key")
+    query_llm_model: str = Field(default="gpt-4o-mini", description="Query LLM model name")
+
+    # Anthropic (alternative query-time reasoning)
+    anthropic_api_key: str = Field(default="", description="Anthropic API key")
     anthropic_model: str = Field(default="claude-sonnet-4-6")
 
     # News APIs (optional supplements)

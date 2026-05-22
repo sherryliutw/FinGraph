@@ -1,0 +1,52 @@
+services:
+  fingraph-api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: fingraph:latest
+    container_name: fingraph-api
+    ports:
+      - "8000:8000"
+    env_file:
+      - ../.env
+    environment:
+      # Override Ollama URL so container reaches host machine's Ollama
+      - OLLAMA_BASE_URL=http://host.docker.internal:11434
+    extra_hosts:
+      # Linux: maps host.docker.internal → host gateway
+      # Mac/Windows: handled automatically by Docker Desktop
+      - "host.docker.internal:host-gateway"
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  fingraph-dashboard:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: fingraph:latest
+    container_name: fingraph-dashboard
+    ports:
+      - "8501:8501"
+    env_file:
+      - ../.env
+    environment:
+      # Dashboard calls the API via the internal Docker network
+      - FINGRAPH_API_URL=http://fingraph-api:8000
+      - OLLAMA_BASE_URL=http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      fingraph-api:
+        condition: service_healthy
+    command: >
+      streamlit run dashboard/app.py
+      --server.port 8501
+      --server.address 0.0.0.0
+      --server.headless true
+    restart: unless-stopped

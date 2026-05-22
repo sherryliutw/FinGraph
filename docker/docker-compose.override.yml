@@ -1,0 +1,20 @@
+# Development overrides — volume mounts for live code reload.
+# Applied automatically by Docker Compose when present alongside docker-compose.yml.
+# Usage: docker compose -f docker/docker-compose.yml -f docker/docker-compose.override.yml up
+
+services:
+  fingraph-api:
+    volumes:
+      # Mount repo root into /app so edits reflect immediately without rebuild
+      - ..:/app
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
+
+  fingraph-dashboard:
+    volumes:
+      - ..:/app
+    command: >
+      streamlit run dashboard/app.py
+      --server.port 8501
+      --server.address 0.0.0.0
+      --server.headless true
+      --server.runOnSave true

@@ -65,6 +65,27 @@ def find_company_by_alias(conn: Neo4jConnection, alias: str) -> list[dict[str, A
     return _to_dict(conn.query(cypher, {"alias": alias}))
 
 
+def get_company_ticker_info(
+    conn: Neo4jConnection,
+    canonical_name_en: str,
+) -> dict[str, Any] | None:
+    """
+    Return ticker, ticker_tw, and exchange for a known canonical_name_en.
+    Used by the market data validator to build yfinance ticker strings.
+    """
+    cypher = """
+    MATCH (c:Company {canonical_name_en: $name})
+    RETURN
+        c.canonical_name_en AS canonical_name_en,
+        c.ticker            AS ticker,
+        c.ticker_tw         AS ticker_tw,
+        c.exchange          AS exchange
+    LIMIT 1
+    """
+    rows = _to_dict(conn.query(cypher, {"name": canonical_name_en}))
+    return rows[0] if rows else None
+
+
 def find_company_by_ticker_tw(conn: Neo4jConnection, ticker_tw: str) -> dict[str, Any] | None:
     """Fast single-key lookup for TWSE seed loader (Section 3.4 tier 1)."""
     cypher = """
@@ -338,6 +359,85 @@ def update_edge_confidence(
         "source": new_source,
     }))
     return rows[0]["updated"] if rows else 0
+
+
+def find_company_from_display_name(
+    conn: Neo4jConnection,
+    display_name: str,
+) -> str | None:
+    """
+    Given a display_name like "台積電 (TSMC, 2330.TW)" or "NVIDIA",
+    find the matching Company's canonical_name_en by checking whether the
+    display_name string contains the company's own identifiers.
+
+    Returns canonical_name_en on match, or None.
+    """
+    cypher = """
+    MATCH (c:Company)
+    WHERE
+        (size(coalesce(c.canonical_name_en, '')) > 0 AND $dn CONTAINS c.canonical_name_en)
+        OR (size(coalesce(c.canonical_name_zh, '')) > 0 AND $dn CONTAINS c.canonical_name_zh)
+        OR (size(coalesce(c.ticker_tw, '')) > 0 AND $dn CONTAINS c.ticker_tw)
+        OR (size(coalesce(c.ticker, '')) > 0 AND $dn CONTAINS c.ticker)
+    RETURN c.canonical_name_en AS canonical_name_en
+    ORDER BY size(coalesce(c.canonical_name_en, '')) DESC
+    LIMIT 1
+    """
+    rows = _to_dict(conn.query(cypher, {"dn": display_name}))
+    return rows[0]["canonical_name_en"] if rows else None
+
+
+def adjust_company_edges_for_feedback(
+    conn: Neo4jConnection,
+    canonical_name_en: str,
+    boost: float,
+) -> int:
+    """
+    Adjust confidence on the outgoing supply-chain edges of a company by
+    `boost` (positive = thumbs up, negative = thumbs down), clamped to [0, 1].
+    Thumbs-down votes also set flagged_for_review = true on the edge.
+
+    Returns the number of edges updated.
+    """
+    cypher = """
+    MATCH (c:Company {canonical_name_en: $name})-[r:SPECIALIZES_IN|SUPPLIES_TO|MANUFACTURES]->()
+    SET r.confidence = CASE
+          WHEN coalesce(r.confidence, 0.5) + $boost >= 1.0 THEN 1.0
+          WHEN coalesce(r.confidence, 0.5) + $boost <= 0.0 THEN 0.0
+          ELSE coalesce(r.confidence, 0.5) + $boost
+        END,
+        r.flagged_for_review = CASE
+          WHEN $boost < 0 THEN true
+          ELSE coalesce(r.flagged_for_review, false)
+        END
+    RETURN count(r) AS updated
+    """
+    rows = _to_dict(conn.write(cypher, {"name": canonical_name_en, "boost": boost}))
+    return rows[0]["updated"] if rows else 0
+
+
+def log_feedback(
+    conn: Neo4jConnection,
+    company_name: str,
+    vote: str,
+    question: str,
+    timestamp: str,
+) -> None:
+    """Store a user feedback record as a FeedbackLog node in Neo4j."""
+    cypher = """
+    CREATE (:FeedbackLog {
+        company_name: $company_name,
+        vote:         $vote,
+        question:     $question,
+        timestamp:    $timestamp
+    })
+    """
+    conn.write(cypher, {
+        "company_name": company_name,
+        "vote": vote,
+        "question": question,
+        "timestamp": timestamp,
+    })
 
 
 def boost_edge_confidence(
