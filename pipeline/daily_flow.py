@@ -6,7 +6,7 @@ Prefect 3 flow orchestrating the full FinGraph ingestion pipeline
 
   1. crawl_all_sources   — EN + ZH crawlers run in parallel threads
   2. deduplicate         — filter already-seen articles (Neo4j + in-batch hash dedup)
-  3. extract_entities    — Qwen 3.5 9B extraction per article (submitted in parallel)
+  3. extract_entities    — Mistral 7B extraction per article (submitted in parallel)
   4. resolve_entities    — batch bilingual entity resolution across all results
   5. map_relationships   — write nodes + edges to Neo4j per ExtractionResult
   6. export_backup       — Google Sheets export (skippable)
@@ -205,7 +205,7 @@ def deduplicate(articles: list[Article]) -> list[Article]:
 @task(name="extract_entities", retries=1, retry_delay_seconds=10)
 def extract_entities(article: Article) -> ExtractionResult:
     """
-    Call Qwen 3.5 9B via Ollama to extract entities from a single article.
+    Call Mistral 7B via Ollama to extract entities from a single article.
     Returns an ExtractionResult (empty body on Ollama failure — never crashes).
     """
     extractor = ArticleExtractor()

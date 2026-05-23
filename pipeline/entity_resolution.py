@@ -8,7 +8,7 @@ Tier 1 — TWSE dictionary (in-memory, loaded from CSV + EN overrides)
     Confidence 0.95 · exact + normalised match · ~1,900 TW + 15 global
 Tier 2 — Neo4j alias table
     Confidence 0.90 · queries aliases_en[], aliases_zh[], ticker, ticker_tw
-Tier 3 — Qwen 3.5 9B via Ollama (LLM fallback, batch)
+Tier 3 — Mistral 7B via Ollama (LLM fallback, batch)
     Confidence 0.70 · batch call to minimise LLM round-trips
     · newly discovered aliases are written back to Neo4j and the in-memory
       index so subsequent lookups hit tier 1/2.
@@ -440,7 +440,7 @@ class EntityResolver:
         context: str,
     ) -> list[dict[str, Any] | None]:
         """
-        Send all unresolved mentions to Qwen 3.5 9B in a single call.
+        Send all unresolved mentions to the local LLM in a single call.
         Returns a list aligned with `mentions`; None = could not resolve.
         """
         prompt = _build_llm_prompt(mentions, context)

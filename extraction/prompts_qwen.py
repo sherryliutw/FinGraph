@@ -1,6 +1,6 @@
 """
-Prompt templates for Qwen 3.5 9B (via Ollama) — extraction/prompts_qwen.py
-=========================================================================
+Prompt templates for the local extraction LLM (Mistral 7B via Ollama) — extraction/prompts_qwen.py
+==================================================================================================
 Three prompt families:
 
 1. ENTITY_EXTRACTION — pull companies, products, technologies, event type,

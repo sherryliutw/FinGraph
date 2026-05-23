@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     neo4j_password: str = Field(..., description="Neo4j Aura password")
     neo4j_database: str = Field(default="neo4j", description="Neo4j database name (Aura uses instance ID)")
 
-    # Ollama (local LLM — Qwen 3.5 9B)
+    # Ollama (local LLM — Mistral 7B)
     ollama_base_url: str = Field(default="http://localhost:11434")
     ollama_model: str = Field(default="mistral:7b")
 
