@@ -40,6 +40,8 @@ CSV_PATH = Path("data/twse_companies.csv")
 
 _TWSE_ISIN_URL = "https://isin.twse.com.tw/isin/C_public.jsp?strMode=2"
 _TPEX_ISIN_URL = "https://isin.twse.com.tw/isin/C_public.jsp?strMode=4"
+# 興櫃 (emerging board): no "股票" section header — every row is a stock.
+_EMERGING_ISIN_URL = "https://isin.twse.com.tw/isin/C_public.jsp?strMode=5"
 
 # ── Sector translation table (TWSE industry category → English) ───────────────
 # Based on TWSE official industry categories (產業別).
@@ -131,7 +133,12 @@ _TW_EN_OVERRIDES: dict[str, tuple[str, list[str], list[str]]] = {
         ["聯詠"],
     ),
     "3711": (
-        "ASMedia Technology",
+        "ASE Technology Holding",   # 日月光投控 — current listed ASE holding co (not ASMedia)
+        ["ASE", "ASE Holding"],
+        ["日月光投控", "日月光"],
+    ),
+    "5269": (
+        "ASMedia Technology",       # 祥碩 — the real ASMedia ticker
         ["ASMedia"],
         ["祥碩"],
     ),
@@ -476,17 +483,21 @@ def _fetch_isin_html(url: str, retries: int = 3) -> str:
     raise RuntimeError(f"Failed to fetch {url} after {retries} attempts")
 
 
-def _parse_isin_html(html: str, exchange: Exchange) -> list[dict]:
+def _parse_isin_html(html: str, exchange: Exchange, section_filter: bool = True) -> list[dict]:
     """
     Parse the ISIN HTML table.
     Returns a list of {ticker_tw, canonical_name_zh, sector_zh, exchange} dicts.
-    Only rows in the '股票' section are included (no warrants, ETFs, etc.).
+
+    When ``section_filter`` is True (上市/上櫃 pages), only rows in the '股票'
+    section are included (no warrants, ETFs, etc.). The 興櫃 page has no section
+    headers — every row is a stock — so callers pass ``section_filter=False``.
+    The 4-digit numeric code filter below still excludes any non-stock rows.
     """
     soup = BeautifulSoup(html, "html.parser")
     rows = soup.find_all("tr")
 
     results: list[dict] = []
-    in_stocks = False
+    in_stocks = not section_filter
 
     for row in rows:
         tds = row.find_all("td")
@@ -621,7 +632,21 @@ def download_tw_companies(force: bool = False) -> list[dict]:
     tpex_rows = _parse_isin_html(tpex_html, Exchange.TPEx)
     logger.info("  TPEx: %d stocks", len(tpex_rows))
 
-    all_rows = twse_rows + tpex_rows
+    logger.info("Fetching 興櫃 (emerging) stocks from ISIN...")
+    emerging_html = _fetch_isin_html(_EMERGING_ISIN_URL)
+    emerging_rows = _parse_isin_html(emerging_html, Exchange.EMERGING, section_filter=False)
+    logger.info("  興櫃: %d stocks", len(emerging_rows))
+
+    # De-dupe by ticker_tw, keeping the first (listed boards take precedence
+    # over 興櫃 for any code that later graduated to TWSE/TPEx).
+    all_rows: list[dict] = []
+    seen: set[str] = set()
+    for row in twse_rows + tpex_rows + emerging_rows:
+        if row["ticker_tw"] in seen:
+            continue
+        seen.add(row["ticker_tw"])
+        all_rows.append(row)
+
     _save_csv(all_rows, CSV_PATH)
     return all_rows
 
