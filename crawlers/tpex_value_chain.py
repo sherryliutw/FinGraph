@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from dataclasses import dataclass, field
 
 from bs4 import BeautifulSoup
@@ -102,15 +103,23 @@ class IndustryChain:
 
 # ── Fetching ──────────────────────────────────────────────────────────────────
 
-def _fetch_html(url: str, params: dict | None = None) -> str | None:
-    try:
-        resp = _HTTP_CLIENT.get(url, params=params)
-        resp.raise_for_status()
-        resp.encoding = "utf-8"
-        return resp.text
-    except Exception as exc:
-        logger.error("TPEx fetch failed for %s %s: %s", url, params, exc)
-        return None
+def _fetch_html(url: str, params: dict | None = None, retries: int = 3) -> str | None:
+    """Fetch a page, retrying on transient failures (the platform 520s under load)."""
+    for attempt in range(1, retries + 1):
+        try:
+            resp = _HTTP_CLIENT.get(url, params=params)
+            resp.raise_for_status()
+            resp.encoding = "utf-8"
+            return resp.text
+        except Exception as exc:
+            logger.warning(
+                "TPEx fetch attempt %d/%d failed for %s %s: %s",
+                attempt, retries, url, params, exc,
+            )
+            if attempt < retries:
+                time.sleep(2 * attempt)
+    logger.error("TPEx fetch giving up for %s %s after %d attempts", url, params, retries)
+    return None
 
 
 # ── Parsing ───────────────────────────────────────────────────────────────────
