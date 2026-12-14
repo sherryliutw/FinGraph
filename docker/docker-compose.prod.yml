@@ -1,0 +1,44 @@
+# Production overlay — adds Caddy in front of the API + dashboard.
+#
+# Usage on the Hetzner box (after setting DASHBOARD_HOST / API_HOST / ACME_EMAIL
+# in .env at the repo root):
+#
+#   docker compose \
+#     -f docker/docker-compose.yml \
+#     -f docker/docker-compose.prod.yml \
+#     up -d --build
+#
+# The base compose binds API + dashboard to 127.0.0.1, so they're not reachable
+# from the public internet directly.  Caddy reaches them inside the Docker
+# network by container hostname (fingraph-api / fingraph-dashboard).
+#
+# Caddy obtains and renews Let's Encrypt certs automatically.
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: fingraph-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"     # HTTP/3 (QUIC)
+    env_file:
+      - ../.env
+    environment:
+      - DASHBOARD_HOST=${DASHBOARD_HOST}
+      - API_HOST=${API_HOST}
+      - ACME_EMAIL=${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      fingraph-api:
+        condition: service_healthy
+      fingraph-dashboard:
+        condition: service_started
+
+volumes:
+  caddy_data:
+  caddy_config:

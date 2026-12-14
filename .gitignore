@@ -64,3 +64,6 @@ logs/
 # Keep the placeholder CSV but ignore any real downloaded data dumps
 data/*.json
 data/*.parquet
+
+# Local dev runtime (dev_up.sh)
+.dev_pids

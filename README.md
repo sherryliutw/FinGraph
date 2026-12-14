@@ -1,4 +1,4 @@
-# FinGraph — Taiwan Semiconductor Supply Chain Knowledge Graph
+# FinGraph - AI Supply Chain Knowledge Graph
 
 > Ask a question in Chinese, English, or mixed — get a ranked list of impacted companies with bilingual reasoning chains backed by a live knowledge graph.
 
@@ -7,7 +7,7 @@
 "台積電的先進封裝技術對哪些公司有影響？"
 ```
 
-![FinGraph dashboard home — Neo4j, Ollama and the query LLM all connected](UI_Screenshots/Screenshot%202026-05-22%20at%209.31.36%20PM.png)
+![Graph Explorer](UI_Screenshots/Screenshot%202026-05-22%20at%209.32.56%20PM.png)
 
 ---
 
@@ -149,7 +149,7 @@ Edge confidence model: `0.8–1.0` for verified filings and supplier lists → `
 ### 1. Clone and configure
 
 ```bash
-git clone https://github.com/Zenlyst/FinGraph.git
+git clone https://github.com/sherryliutw/FinGraph.git
 cd FinGraph
 cp .env.example .env
 # Edit .env with your Neo4j URI, password, and API keys
@@ -244,9 +244,6 @@ GOOGLE_SHEETS_SPREADSHEET_ID=<sheet-id>
 After a query, a **Post-Event Price Tracking** section fetches stock prices for ranked companies at +1/+3/+7 days after a specified event date via yfinance, compared to the market baseline (^TWII for Taiwan stocks, ^GSPC for US).
 
 ### Screenshots
-
-**Graph Explorer** — browse the seeded ~1,941 nodes; filter by node type, country, and edge confidence.
-![Graph Explorer](UI_Screenshots/Screenshot%202026-05-22%20at%209.32.56%20PM.png)
 
 **Query** — ask in Chinese, English, or mixed; the parsed event is shown above the ranked results.
 ![Query page](UI_Screenshots/Screenshot%202026-05-22%20at%209.32.30%20PM.png)

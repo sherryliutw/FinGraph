@@ -1,0 +1,66 @@
+# FinGraph — Caddy reverse proxy
+# ==============================
+# Two-subdomain layout:
+#   ${DASHBOARD_HOST}  → fingraph-dashboard:8501  (Streamlit)
+#   ${API_HOST}        → fingraph-api:8000        (FastAPI)
+#
+# Set DASHBOARD_HOST and API_HOST in your .env (no protocol, no path), e.g.:
+#   DASHBOARD_HOST=fingraph.example.com
+#   API_HOST=api.fingraph.example.com
+#
+# Point both A records at the Hetzner box. Caddy obtains and renews
+# Let's Encrypt certs automatically — no extra config needed beyond an
+# email for expiry notices (set ACME_EMAIL in .env).
+#
+# Local-only smoke test (no DNS, no TLS): run with `LOCAL_HTTP=1` and use
+# `http://localhost` — Caddy will skip auto-https.
+
+{
+	email {$ACME_EMAIL}
+}
+
+# ── Dashboard ─────────────────────────────────────────────────────────────────
+{$DASHBOARD_HOST} {
+	encode zstd gzip
+
+	# Streamlit needs websocket upgrade headers passed through transparently.
+	reverse_proxy fingraph-dashboard:8501 {
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+	}
+
+	# Basic security headers — safe defaults for a public read-only demo.
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options    "nosniff"
+		Referrer-Policy           "strict-origin-when-cross-origin"
+		# Streamlit ships its own CSP-incompatible inline scripts, so we leave
+		# Content-Security-Policy off here.
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
+
+# ── API ───────────────────────────────────────────────────────────────────────
+{$API_HOST} {
+	encode zstd gzip
+
+	reverse_proxy fingraph-api:8000 {
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options    "nosniff"
+		Referrer-Policy           "strict-origin-when-cross-origin"
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

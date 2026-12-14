@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 class Exchange(str, Enum):
     TWSE = "TWSE"
     TPEx = "TPEx"
+    EMERGING = "EMERGING"   # 興櫃 — TPEx emerging-stock board (pre-listing)
     NYSE = "NYSE"
     NASDAQ = "NASDAQ"
     OTHER = "OTHER"

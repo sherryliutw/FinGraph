@@ -9,6 +9,7 @@
 #
 # Environment:
 #   FINGRAPH_API_URL  — defaults to http://localhost:8000
+#   ADMIN_TOKEN       — required when the API is gated (public deploys)
 
 set -euo pipefail
 
@@ -19,12 +20,19 @@ MAX_POLLS=60       # 60 × 30s = 30 minutes max wait
 ts() { date '+%Y-%m-%d %H:%M:%S'; }
 log() { echo "[$(ts())] [fingraph-cron] $*"; }
 
+# Build curl auth args once — empty when ADMIN_TOKEN isn't set (dev mode).
+AUTH_ARGS=()
+if [[ -n "${ADMIN_TOKEN:-}" ]]; then
+    AUTH_ARGS=(-H "X-Admin-Token: ${ADMIN_TOKEN}")
+fi
+
 log "=== Daily pipeline starting ==="
 log "API: ${API_URL}"
 
 # ── Trigger the pipeline ──────────────────────────────────────────────────────
 response=$(curl -sf -X POST "${API_URL}/pipeline/trigger" \
     -H "Content-Type: application/json" \
+    "${AUTH_ARGS[@]}" \
     --max-time 30) || {
     log "ERROR: failed to reach ${API_URL}/pipeline/trigger"
     exit 1
@@ -35,6 +43,7 @@ log "Trigger response: ${response}"
 for i in $(seq 1 "${MAX_POLLS}"); do
     sleep "${POLL_INTERVAL}"
 
+    # /pipeline/status is a read endpoint — no auth needed even when gated.
     status_json=$(curl -sf "${API_URL}/pipeline/status" --max-time 15) || {
         log "WARNING: status check ${i}/${MAX_POLLS} failed (curl error), retrying..."
         continue
