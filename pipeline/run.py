@@ -111,7 +111,7 @@ def run(max_articles_per_source: int | None = None, skip_export: bool = False) -
         lang_tag = f"[{article.language.upper()}]"
         logger.info("  %2d/%d %s %s", i, len(new_articles), lang_tag, article.title[:70])
         try:
-            result = extractor.extract(article)
+            result = extractor.process(article)
             raw_results.append(result)
             n_co = len(result.companies)
             n_ev = len(result.events)
@@ -121,7 +121,7 @@ def run(max_articles_per_source: int | None = None, skip_export: bool = False) -
                 logger.info("       → companies=%d  events=%d  techs=%d", n_co, n_ev, n_te)
             else:
                 stats.extractions_empty += 1
-                logger.info("       → (empty extraction)")
+                logger.info("       → (filtered out or empty)")
         except Exception as exc:
             logger.warning("       → extraction failed: %s", exc)
 

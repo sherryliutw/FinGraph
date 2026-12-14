@@ -24,6 +24,22 @@ render_sidebar_settings()
 st.title("📰 News Feed")
 st.caption("Recent crawled events from English and Chinese sources.")
 
+_LIGHTS = {
+    "red": "🔴 紅燈 Overheating",
+    "yellow-red": "🟠 黃紅燈 Warming",
+    "green": "🟢 綠燈 Stable",
+    "yellow-blue": "🟡 黃藍燈 Cooling",
+    "blue": "🔵 藍燈 Downturn",
+}
+signal = api_get("/signal")
+if not show_api_error(signal):
+    st.metric(
+        "AI 景氣燈號",
+        _LIGHTS.get(signal["light"], "⚪ Not enough data"),
+        help="Average outlook of company and national policy news, not investment advice.",
+    )
+    st.caption(f"{signal['events']} policy events in the last {signal['days']} days")
+
 # English keywords — matched with regex word boundaries to avoid substring traps
 # (e.g. "ai" shouldn't match "rem*ai*ns", "ase" shouldn't match "incre*ase*").
 _EN_KEYWORDS = (
@@ -76,6 +92,9 @@ with st.sidebar:
         "M&A", "partnership", "scandal", "supply_chain_shift",
     ]
     type_filter  = st.selectbox("Event type", event_types)
+    category_filter = st.selectbox(
+        "News category", ["All", "product", "company_policy", "national_policy"]
+    )
     max_events   = st.slider("Max events shown", 10, 100, 30, 10)
 
 # ── Fetch events ───────────────────────────────────────────────────────────────
@@ -107,6 +126,8 @@ for e in events_raw:
         continue
     if type_filter != "All" and p.get("event_type") != type_filter:
         continue
+    if category_filter != "All" and p.get("category") != category_filter:
+        continue
     if topic_filter == "AI / Semiconductor" and not _is_ai_semi_event(p):
         continue
     events.append(e)
@@ -117,7 +138,7 @@ events.sort(key=lambda e: e.get("properties", {}).get("published_at") or "", rev
 # ── Pre-fetch TRIGGERED_BY edges for impact lookup ─────────────────────────────
 
 with st.spinner("Loading supply chain connections…"):
-    edges_resp = api_get("/graph/edges", {"type": "TRIGGERED_BY", "limit": 200})
+    edges_resp = api_get("/graph/edges", {"type": "TRIGGERED_BY", "limit": 100})
 
 triggered_edges = edges_resp.get("edges", []) if not show_api_error(edges_resp) else []
 
@@ -188,6 +209,8 @@ for event_node in events:
         with col_r:
             st.markdown(f"**Language:** {lang_flag} {language.upper()}")
             st.markdown(f"**Type:** {evt_type}")
+            if p.get("category"):
+                st.markdown(f"**Category:** {p['category']}")
             if sentiment is not None:
                 direction = "Positive" if sentiment > 0.1 else ("Negative" if sentiment < -0.1 else "Neutral")
                 st.markdown(f"**Sentiment:** {direction} ({sentiment:+.2f})")
@@ -239,19 +262,6 @@ else:
             edge for edge in triggered_edges
             if (edge.get("from_node", {}).get("source_url") or "") == sel_url
         ]
-
-        # Add target entity nodes (may not be in events list)
-        added_targets: set[str] = set()
-        for edge in pseudo_edges:
-            to_p = edge.get("to_node", {})
-            key  = to_p.get("canonical_name_en") or to_p.get("name_en") or ""
-            if key and key not in added_targets:
-                pseudo_nodes.append({
-                    "element_id": key,
-                    "labels": ["Company"],
-                    "properties": to_p,
-                })
-                added_targets.add(key)
 
         html = build_explorer_graph(pseudo_nodes, pseudo_edges)
         render_graph(html, height=380)

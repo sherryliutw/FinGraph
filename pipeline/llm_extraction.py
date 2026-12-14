@@ -32,8 +32,10 @@ import ollama
 from config.settings import settings
 from extraction.prompts_qwen import (
     ENTITY_EXTRACTION_SYSTEM,
+    NEWS_CLASSIFICATION_SYSTEM,
     TECH_LINKAGE_SYSTEM,
     build_entity_extraction_prompt,
+    build_news_classification_prompt,
     build_tech_linkage_prompt,
 )
 from models.article import Article
@@ -43,6 +45,7 @@ from models.nodes import (
     Event,
     EventType,
     Exchange,
+    NewsCategory,
     Product,
     Technology,
 )
@@ -320,6 +323,53 @@ class ArticleExtractor:
         else:
             self._model = settings.ollama_model
         self._run_tech_linkage = run_tech_linkage
+
+    def process(self, article: Article) -> ExtractionResult:
+        """
+        Classify first, then do only the work that category needs:
+          product        → full extraction (entities + supply-chain edges)
+          *_policy       → a bare Event for the AI 景氣燈號, no entities or edges
+          other / failed → empty result, nothing is written
+        """
+        # ponytail: "other" URLs aren't stored, so they are re-classified while
+        # they stay in the feeds; persist seen URLs if that gets slow or costly.
+        raw = self._classify(article)
+        if raw is None:
+            return ExtractionResult(article_url=article.url)
+        try:
+            category = NewsCategory(str(raw.get("category", "")).strip().lower())
+        except ValueError:
+            logger.warning("Unknown news category %r for %s", raw.get("category"), article.url)
+            return ExtractionResult(article_url=article.url)
+
+        logger.info("Classified as %s: %s", category.value, article.title[:70])
+        if category is NewsCategory.OTHER:
+            return ExtractionResult(article_url=article.url)
+
+        if category is NewsCategory.PRODUCT:
+            result = self.extract(article)
+            for event in result.events:
+                event.category = category
+            return result
+
+        event = _build_event(article, {
+            "event_type": (
+                "regulation" if category is NewsCategory.NATIONAL_POLICY
+                else "supply_chain_shift"
+            ),
+            "sentiment_overall": raw.get("ai_outlook"),
+            "summary": str(raw.get("summary") or ""),
+        })
+        event.category = category
+        return ExtractionResult(article_url=article.url, events=[event])
+
+    def _classify(self, article: Article) -> dict[str, Any] | None:
+        prompt = build_news_classification_prompt(article.title, article.body_text)
+        try:
+            return _parse_json_object(_call_llm(NEWS_CLASSIFICATION_SYSTEM, prompt, self._model))
+        except Exception as exc:
+            logger.error("News classification failed (%s): %s", settings.extraction_provider, exc)
+            return None
 
     def extract(self, article: Article) -> ExtractionResult:
         """

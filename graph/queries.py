@@ -273,6 +273,33 @@ def get_customers_of_company(
     }))
 
 
+# ── AI 景氣燈號 ────────────────────────────────────────────────────────────────
+
+# ponytail: hand-picked thresholds, modelled on the five official 景氣燈號 colours;
+# calibrate against real data once a few months of policy news has accumulated.
+_SIGNAL_LEVELS = [(0.4, "red"), (0.15, "yellow-red"), (-0.15, "green"), (-0.4, "yellow-blue")]
+_SIGNAL_MIN_EVENTS = 5
+
+
+def signal_light(score: float | None, events: int) -> str:
+    """Red = overheating, green = stable, blue = downturn. Too few events → insufficient_data."""
+    if score is None or events < _SIGNAL_MIN_EVENTS:
+        return "insufficient_data"
+    return next((light for floor, light in _SIGNAL_LEVELS if score >= floor), "blue")
+
+
+def get_ai_signal(conn: Neo4jConnection, days: int = 30) -> dict[str, Any]:
+    """Average outlook of company- and national-policy news over the last `days` days."""
+    cypher = """
+    MATCH (e:Event)
+    WHERE e.category IN ['company_policy', 'national_policy']
+      AND datetime(e.published_at) >= datetime() - duration({days: $days})
+    RETURN avg(e.sentiment_score) AS score, count(e) AS events
+    """
+    row = _to_dict(conn.query(cypher, {"days": days}))[0]
+    return {"light": signal_light(row["score"], row["events"]), "days": days, **row}
+
+
 # ── Technology queries ────────────────────────────────────────────────────────
 
 def get_companies_specialising_in(

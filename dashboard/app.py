@@ -112,11 +112,11 @@ def _home_page() -> None:
 # ── Build navigation ──────────────────────────────────────────────────────────
 
 home = st.Page(_home_page, title="Home", icon="🏠", default=True, url_path="home")
-query_page         = st.Page("pages/1_Query.py",          title="Query",          icon="🔍")
-graph_explorer     = st.Page("pages/2_Graph_Explorer.py", title="Graph Explorer", icon="🌐")
-news_feed          = st.Page("pages/3_News_Feed.py",      title="News Feed",      icon="📰")
-relationship_mgr   = st.Page("pages/4_Relationship_Manager.py", title="Relationship Manager", icon="🔗")
-pipeline_status    = st.Page("pages/5_Pipeline_Status.py",      title="Pipeline Status",      icon="⚙️")
+query_page         = st.Page("views/1_Query.py",          title="Query",          icon="🔍")
+graph_explorer     = st.Page("views/2_Graph_Explorer.py", title="Graph Explorer", icon="🌐")
+news_feed          = st.Page("views/3_News_Feed.py",      title="News Feed",      icon="📰")
+relationship_mgr   = st.Page("views/4_Relationship_Manager.py", title="Relationship Manager", icon="🔗")
+pipeline_status    = st.Page("views/5_Pipeline_Status.py",      title="Pipeline Status",      icon="⚙️")
 
 pages: list = [home, query_page, graph_explorer, news_feed]
 if is_admin():

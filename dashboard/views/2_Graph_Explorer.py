@@ -49,7 +49,7 @@ with st.sidebar:
 
     st.markdown("---")
     node_limit  = st.slider("Max nodes", 10, 100, 40, 10)
-    edge_limit  = st.slider("Max edges", 20, 200, 80, 20)
+    edge_limit  = st.slider("Max edges", 20, 100, 80, 20)
 
 # ── Fetch data ─────────────────────────────────────────────────────────────────
 

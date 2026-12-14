@@ -74,6 +74,13 @@ class EventType(str, Enum):
     SUPPLY_CHAIN_SHIFT = "supply_chain_shift"
 
 
+class NewsCategory(str, Enum):
+    PRODUCT = "product"                  # triggers supply-chain extraction
+    COMPANY_POLICY = "company_policy"    # feeds the AI 景氣燈號 only
+    NATIONAL_POLICY = "national_policy"  # feeds the AI 景氣燈號 only
+    OTHER = "other"                      # dropped before extraction
+
+
 class Event(BaseModel):
     """A news event created by the crawler pipeline."""
 
@@ -84,3 +91,4 @@ class Event(BaseModel):
     published_at: str          # ISO 8601 string; keep as str to match crawler output
     event_type: EventType
     sentiment_score: float = Field(ge=-1.0, le=1.0, default=0.0)
+    category: Optional[NewsCategory] = None   # None = ingested before the news gate

@@ -70,6 +70,7 @@ NODE_COLORS: dict[str, str] = {
     "Event":      "#FB8C00",   # orange
     "Sector":     "#8E24AA",   # purple
     "Product":    "#E53935",   # red
+    "ChainSegment": "#00ACC1", # teal
 }
 _DEFAULT_COLOR = "#546E7A"
 
@@ -125,6 +126,9 @@ def format_node_label(props: dict, labels: list[str]) -> str:
 
     if t == "Product":
         return props.get("name") or "?"
+
+    if t == "ChainSegment":
+        return props.get("sub_category") or props.get("layer") or "?"
 
     # fallback
     return (
@@ -186,8 +190,10 @@ def api_post(path: str, json_body: dict | None = None, files=None) -> Any:
 def show_api_error(result: Any) -> bool:
     """Display a Streamlit error if `result` is a dict with an 'error' key.
     Returns True if an error was shown so callers can st.stop()."""
-    if isinstance(result, dict) and "error" in result:
-        st.error(f"**API error:** {result['error']}")
+    # FastAPI reports HTTP errors as {"detail": ...}
+    error = isinstance(result, dict) and (result.get("error") or result.get("detail"))
+    if error:
+        st.error(f"**API error:** {error}")
         return True
     return False
 
@@ -317,6 +323,19 @@ def build_query_graph(question: str, ranked_companies: list[dict]) -> str:
 
 # ── Graph builder: Explorer (full node + edge graph) ───────────────────────────
 
+def _infer_label(props: dict) -> str:
+    """Node type from its properties: /graph/edges returns endpoints without labels."""
+    if "canonical_name_en" in props:
+        return "Company"
+    if "headline" in props:
+        return "Event"
+    if "layer" in props:
+        return "ChainSegment"
+    if "name_en" in props:
+        return "Technology" if "domain" in props else "Sector"
+    return "Product" if "name" in props else "Unknown"
+
+
 def build_explorer_graph(
     nodes: list[dict],
     edges: list[dict],
@@ -333,7 +352,7 @@ def build_explorer_graph(
     def _node_key(props: dict) -> str:
         return (
             props.get("canonical_name_en") or props.get("name_en") or
-            props.get("headline") or ""
+            props.get("headline") or props.get("key") or props.get("name") or ""
         )
 
     for node in nodes:
@@ -374,8 +393,10 @@ def build_explorer_graph(
 
         for k, p in [(fk, from_props), (tk, to_props)]:
             if k not in added:
-                net.add_node(k, label=k[:30], color=_DEFAULT_COLOR,
-                             size=16, shape="dot", title=k)
+                t = _infer_label(p)
+                net.add_node(k, label=format_node_label(p, [t]),
+                             color=NODE_COLORS.get(t, _DEFAULT_COLOR),
+                             size=20, shape="dot", title=k)
                 added.add(k)
 
         conf = float(edge_props.get("confidence", 1.0))

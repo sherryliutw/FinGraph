@@ -35,6 +35,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, File, Header, HTTPExcepti
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.models import (
+    AiSignalResponse,
     CompanyPriceMovement,
     ConfirmEdgeRequest,
     ConfirmEdgeResponse,
@@ -63,6 +64,7 @@ from api.models import (
 from config.settings import settings
 from graph.connection import Neo4jConnection
 from graph.queries import (
+    get_ai_signal,
     adjust_company_edges_for_feedback,
     find_company_from_display_name,
     get_company_ticker_info,
@@ -875,6 +877,19 @@ def export_sheets() -> ExportSheetsResponse:
     except Exception as exc:
         logger.error("Sheets export failed: %s", exc)
         raise HTTPException(status_code=500, detail=f"Export failed: {exc}")
+
+
+# ── GET /signal ───────────────────────────────────────────────────────────────
+
+@app.get("/signal", response_model=AiSignalResponse, tags=["Graph"])
+def ai_signal(days: int = Query(default=30, ge=1, le=365)) -> AiSignalResponse:
+    """AI 景氣燈號: average outlook of recent company- and national-policy news."""
+    try:
+        with Neo4jConnection() as conn:
+            return AiSignalResponse(**get_ai_signal(conn, days))
+    except Exception as exc:
+        logger.error("AI signal query failed: %s", exc)
+        raise HTTPException(status_code=503, detail="Could not read the AI signal.")
 
 
 # ── GET /health ────────────────────────────────────────────────────────────────

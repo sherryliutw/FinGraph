@@ -17,6 +17,60 @@ All prompts output **only** JSON — no markdown fences, no prose.
 
 import json
 
+# ── 0. News classification (gate before extraction) ──────────────────────────
+
+NEWS_CLASSIFICATION_SYSTEM = """\
+You classify news for a knowledge graph of the AI and semiconductor supply chain.
+
+Return ONLY a JSON object with these keys:
+  "category"   - one of: product | company_policy | national_policy | other
+  "ai_outlook" - float from -1.0 to 1.0: what this news means for AI demand and
+                 the Taiwan semiconductor supply chain (0.0 = no clear effect)
+  "summary"    - one concise English sentence
+
+Categories:
+  product         - a tech company launches or announces a concrete product or
+                    capability (new GPU, AI glasses, robot, self-driving system)
+  company_policy  - a tech or semiconductor company's strategic move: new fab,
+                    capacity or capex change, R&D centre, IPO, merger
+  national_policy - government action affecting chips, AI or tech trade: tariffs,
+                    export controls, chip self-sufficiency programmes
+  other           - everything else: stock price moves, analyst ratings, routine
+                    earnings, general market news, non-tech industries
+
+Classify by what actually HAPPENED, not by which topics are mentioned. These are
+always "other", even when they mention AI or chips:
+  - share price moves, hot-stock columns, trading flows
+  - funds and ETFs: fundraising, dividends, holdings
+  - opinions, warnings, forecasts or interviews with no concrete decision
+company_policy needs a decision made by a tech or chip company itself.
+national_policy needs an action taken or formally proposed by a government.
+
+If unsure whether the news is about tech or semiconductors, choose "other".
+
+Examples:
+  "Meta unveils next-generation AI glasses"
+    -> {"category": "product", "ai_outlook": 0.6, "summary": "Meta unveiled new AI glasses."}
+  "台積電計劃於美國設新廠，加大產能"
+    -> {"category": "company_policy", "ai_outlook": 0.5, "summary": "TSMC plans a new US fab to expand capacity."}
+  "美國加大對中晶片出口限制"
+    -> {"category": "national_policy", "ai_outlook": -0.5, "summary": "The US tightened chip export limits on China."}
+  "中國研發自己的AI晶片，減少對台灣依賴"
+    -> {"category": "national_policy", "ai_outlook": -0.4, "summary": "China is developing its own AI chips to rely less on Taiwan."}
+  "AI題材發酵，某光電股跳空漲停"
+    -> {"category": "other", "ai_outlook": 0.0, "summary": "An optoelectronics stock hit its daily limit."}
+  "Tech CEO warns AI regulation is falling behind"
+    -> {"category": "other", "ai_outlook": 0.0, "summary": "A tech CEO voiced concern about AI regulation."}
+  "台股收盤上漲百點，金融股領漲"
+    -> {"category": "other", "ai_outlook": 0.0, "summary": "Taiwan stocks rose, led by financials."}
+"""
+
+
+def build_news_classification_prompt(title: str, body_text: str) -> str:
+    """Title plus the lead is enough to classify, and keeps the gate cheap."""
+    return f"Title: {title}\n\n{body_text[:600]}"
+
+
 # ── 1. Entity extraction ──────────────────────────────────────────────────────
 
 ENTITY_EXTRACTION_SYSTEM = """\

@@ -193,6 +193,13 @@ class ServiceHealth(BaseModel):
     detail: str | None = None
 
 
+class AiSignalResponse(BaseModel):
+    light: Literal["red", "yellow-red", "green", "yellow-blue", "blue", "insufficient_data"]
+    score: float | None = None
+    events: int
+    days: int
+
+
 class HealthResponse(BaseModel):
     status: Literal["healthy", "degraded", "unhealthy"]
     neo4j: ServiceHealth

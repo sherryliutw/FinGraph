@@ -46,6 +46,7 @@ from graph.connection import Neo4jConnection
 from graph.queries import (
     find_company_by_alias,
     get_companies_specialising_in,
+    get_suppliers_of_company,
     traverse_event_to_companies,
     traverse_event_to_companies_via_technology,
 )
@@ -206,6 +207,21 @@ def traverse_graph(
                 # Find all events associated with this demand company
                 # and traverse outward from those events
                 name_en = match.get("canonical_name_en", "")
+
+                # Walk the curated backbone: who supplies this demand company?
+                for s in get_suppliers_of_company(conn, name_en, min_confidence):
+                    if not s.get("supplier_name_en"):
+                        continue
+                    all_companies.append({
+                        "canonical_name_en": s["supplier_name_en"],
+                        "canonical_name_zh": s.get("supplier_name_zh"),
+                        "ticker": s.get("ticker"),
+                        "ticker_tw": s.get("ticker_tw"),
+                        "exchange": s.get("exchange"),
+                        "path_confidence": s.get("confidence") or 0.0,
+                        "traversal_path": f"Company → SUPPLIES_TO → {name_en}",
+                    })
+
                 event_cypher = """
                 MATCH (e:Event)-[:TRIGGERED_BY]->(c:Company {canonical_name_en: $name})
                 RETURN e.source_url AS source_url
