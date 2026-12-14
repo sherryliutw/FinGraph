@@ -1,13 +1,15 @@
 # FinGraph - AI Supply Chain Knowledge Graph
 
-> Ask a question in Chinese, English, or mixed — get a ranked list of impacted companies with bilingual reasoning chains backed by a live knowledge graph.
+> Ask a question in Chinese, English, or mixed — get a ranked list of impacted companies with bilingual reasoning chains backed by a knowledge graph.
+
+*This is a portfolio project. There is no hosted demo; the screenshots below come from a local run on real data in December 2026.*
 
 ```
 "NVIDIA released new Blackwell GPUs — which Taiwan supply chain companies will benefit?"
 "台積電的先進封裝技術對哪些公司有影響？"
 ```
 
-![Graph Explorer](UI_Screenshots/Screenshot%202026-05-22%20at%209.32.56%20PM.png)
+![Graph Explorer](UI_Screenshots/graph-explorer.png)
 
 ---
 
@@ -41,17 +43,22 @@ Taiwan's supply chain matters because it sits at the centre of the global semico
          └──────────┬─────────────┘
                     ▼
            ┌────────────────┐
-           │  Deduplication  │  SHA-256 content hash + cross-language
+           │  Deduplication  │  Same source + headline, or URL already stored
+           └───────┬────────┘
+                   ▼
+           ┌────────────────┐  Product news → full extraction
+           │   News Gate     │  Policy news  → AI signal light only
+           │  (LLM classify) │  Everything else is dropped
            └───────┬────────┘
                    ▼
            ┌────────────────┐
-           │ LLM Extraction  │  Qwen/Mistral 7B via Ollama (local)
-           │  (Qwen local)   │  Entity extraction, sentiment, event type
+           │ LLM Extraction  │  Mistral 7B via Ollama, or gpt-4o-mini
+           │                 │  Entity extraction, sentiment, event type
            └───────┬────────┘
                    ▼
            ┌────────────────────────────────┐
            │  Bilingual Entity Resolution   │
-           │  Tier 1: TWSE seed dict        │  ~1,926 TW companies
+           │  Tier 1: TWSE seed dict        │  ~2,289 TW companies
            │  Tier 2: Neo4j alias lookup    │  Grows with graph
            │  Tier 3: LLM fallback          │  Mistral 7B
            └───────────────┬────────────────┘
@@ -82,7 +89,7 @@ Taiwan's supply chain matters because it sits at the centre of the global semico
   │           → SUPPLIES_TO    → Company                 │
   │                                                      │
   │  Path B: Company-driven                              │
-  │  Demand co. → Events → TRIGGERED_BY → Supply chain  │
+  │  Demand co. ← SUPPLIES_TO ← Taiwan suppliers         │
   │                                                      │
   │  Path C: Direct Taiwan company mention               │
   │  (TWSE ticker in question → high-confidence hit)     │
@@ -112,6 +119,7 @@ Taiwan's supply chain matters because it sits at the centre of the global semico
 (Product)-[:REQUIRES]->(Technology)
 (Company)-[:COMPETES_WITH|PARTNERS_WITH]->(Company)
 (Company)-[:BELONGS_TO]->(Sector)
+(Company)-[:IN_SEGMENT]->(ChainSegment)      upstream / midstream / downstream
 ```
 
 Edge confidence model: `0.8–1.0` for verified filings and supplier lists → `0.4–0.7` for LLM-inferred from news. Every confirmation boosts by +0.1, capped at 1.0.
@@ -131,7 +139,7 @@ Edge confidence model: `0.8–1.0` for verified filings and supplier lists → `
 | Containers | **Docker + Compose** | One-command local start; same image to Hetzner |
 | Backup | **Google Sheets via gspread** | Human-readable export; incremental with timestamp tracking |
 | Market data | **yfinance** | Post-event stock price validation; TW tickers (`2330.TW`) |
-| Seed data | **TWSE/TPEx scraper** | Bootstraps ~1,926 Taiwan companies on day one |
+| Seed data | **TWSE/TPEx scraper** | Bootstraps ~2,289 Taiwan companies on day one |
 
 **Hybrid LLM strategy:** High-volume extraction (all crawled articles) runs locally on Mistral 7B at zero cost. Low-volume query-time reasoning uses the cloud LLM for quality. This keeps API costs near zero for pipeline runs while preserving response quality for users.
 
@@ -158,8 +166,14 @@ cp .env.example .env
 ### 2. Seed the graph
 
 ```bash
-# Bootstrap ~1,926 Taiwan companies from TWSE/TPEx
+# Bootstrap ~2,289 Taiwan companies from TWSE/TPEx
 python -m graph.seed
+
+# Place them in the value chains of 8 tech industries
+python -m graph.value_chain D000 J000 K000 L000 F000 I000 G000 H000
+
+# Add foreign suppliers, demand-side companies and known supply links
+python -m graph.foreign_companies
 ```
 
 ### 3. Start the stack
@@ -197,6 +211,15 @@ python -m pipeline.query --no-graph "Apple新一代iPhone使用國產晶片，�
 ```bash
 ./scripts/smoke_test.sh
 ```
+
+### Run the tests
+
+```bash
+pip install -r requirements.txt pytest
+python -m pytest
+```
+
+Neo4j, the LLMs and network calls are mocked, so no accounts or keys are needed. CI runs the same suite on every pull request.
 
 ---
 
@@ -237,7 +260,7 @@ GOOGLE_SHEETS_SPREADSHEET_ID=<sheet-id>
 |------|-------------|
 | **Query** | Natural language search → ranked companies with reasoning, confidence scores, and an interactive traversal graph. Thumbs up/down feedback to boost or flag edges. |
 | **Graph Explorer** | Browse all nodes and edges. Filter by type (Company, Technology, Event…) and confidence. Click a company to highlight its neighbourhood. |
-| **News Feed** | Recent crawled events from EN and ZH sources with extracted entity tags and impact graphs. |
+| **News Feed** | Recent crawled events from EN and ZH sources with extracted entity tags and impact graphs. Shows an AI signal light (景氣燈號) averaged from recent policy news; its thresholds are illustrative, not investment advice. |
 | **Relationship Manager** | Upload CSV/PDF supplier lists. Browse, confirm, or correct edges. Manually add relationships. |
 | **Pipeline Status** | Trigger the ingestion pipeline, view run metrics (articles crawled, entities extracted, edges created), and inspect error logs. |
 
@@ -246,10 +269,10 @@ After a query, a **Post-Event Price Tracking** section fetches stock prices for 
 ### Screenshots
 
 **Query** — ask in Chinese, English, or mixed; the parsed event is shown above the ranked results.
-![Query page](UI_Screenshots/Screenshot%202026-05-22%20at%209.32.30%20PM.png)
+![Query page](UI_Screenshots/query.png)
 
-**News Feed** — recent crawled events across EN and ZH sources after a pipeline run, with extracted entity tags.
-![News Feed](UI_Screenshots/Screenshot%202026-05-22%20at%2010.32.13%20PM.png)
+**News Feed** — recent crawled events across EN and ZH sources after a pipeline run, with the AI signal light at the top.
+![News Feed](UI_Screenshots/news-feed.png)
 
 **Relationship Manager** — upload CSV/PDF supplier lists; the system resolves entities and writes `SUPPLIES_TO` edges at confidence 0.85.
 ![Relationship Manager](UI_Screenshots/Screenshot%202026-05-22%20at%209.33.43%20PM.png)
