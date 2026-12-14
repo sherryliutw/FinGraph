@@ -1,8 +1,8 @@
 # FinGraph: Technical Guide
 
-How FinGraph is built and how to run it. For what it does, see the [README](README.md).
+How FinGraph is built. For what it does and how to run it, see the [README](README.md).
 
-**Contents:** [Architecture](#architecture) · [Tech Stack](#tech-stack) · [Quick Start](#quick-start) · [Environment Variables](#environment-variables) · [Dashboard Pages](#dashboard-pages) · [Admin pages](#admin-pages) · [Known limits](#known-limits)
+**Contents:** [Architecture](#architecture) · [Tech Stack](#tech-stack) · [Running and Development](#running-and-development) · [Dashboard Pages](#dashboard-pages) · [Admin pages](#admin-pages) · [Known limits](#known-limits)
 
 ---
 
@@ -128,112 +128,57 @@ Edge confidence model: `0.8–1.0` for verified filings and supplier lists → `
 
 ---
 
-## Quick Start
+## Running and Development
 
-### Prerequisites
+Setup steps are in the [README](README.md#quick-start). This section covers the alternatives.
 
-- Docker + Docker Compose
-- Ollama with `mistral:7b` pulled: `ollama pull mistral:7b`
-- Neo4j Aura Free instance — [console.neo4j.io](https://console.neo4j.io)
-- OpenAI API key (or Anthropic — set `LLM_PROVIDER=anthropic`)
+### Docker
 
-### 1. Clone and configure
+Fill in `.env` and load the data as described in the README, then:
 
 ```bash
-git clone https://github.com/sherryliutw/FinGraph.git
-cd FinGraph
-cp .env.example .env
-# Edit .env with your Neo4j URI, password, and API keys
-```
-
-### 2. Seed the graph
-
-```bash
-# Bootstrap ~2,289 Taiwan companies from TWSE/TPEx
-python -m graph.seed
-
-# Place them in the value chains of 8 tech industries
-python -m graph.value_chain D000 J000 K000 L000 F000 I000 G000 H000
-
-# Add foreign suppliers, demand-side companies and known supply links
-python -m graph.foreign_companies
-```
-
-### 3. Start the stack
-
-```bash
-# Production
+# API + dashboard
 docker compose -f docker/docker-compose.yml up -d --build
 
 # Dev (live reload + volume mounts)
 docker compose -f docker/docker-compose.yml \
                -f docker/docker-compose.override.yml up
+
+# Check that everything responds
+./scripts/smoke_test.sh
 ```
 
-| Service | URL |
-|---------|-----|
-| Dashboard | http://localhost:8501 |
-| API docs | http://localhost:8000/docs |
+API docs are at http://localhost:8000/docs.
 
-### 4. Run your first query
+### Ask questions from the terminal
 
 ```bash
-# Interactive REPL
+# Interactive
 python -m pipeline.query
 
 # Single question
-python -m pipeline.query "NVIDIA released Blackwell GPUs — which Taiwan companies benefit?"
 python -m pipeline.query "台積電宣布CoWoS產能擴增，哪些封裝材料公司受惠？"
 
-# LLM-only mode (when graph is sparse)
+# LLM only, without the graph
 python -m pipeline.query --no-graph "Apple新一代iPhone使用國產晶片，影響哪些供應商？"
 ```
 
-### 5. Validate the deployment
+### Process news with a local model
 
-```bash
-./scripts/smoke_test.sh
-```
+Set `EXTRACTION_PROVIDER=ollama` in `.env`, install [Ollama](https://ollama.com), and run `ollama pull mistral:7b`. With either provider, Ollama is also the last resort for matching unfamiliar company names; without it, those names stay unmatched.
 
 ### Run the tests
 
 ```bash
-pip install -r requirements.txt pytest
+pip install pytest
 python -m pytest
 ```
 
 Neo4j, the LLMs and network calls are mocked, so no accounts or keys are needed. CI runs the same suite on every pull request.
 
----
+### Other settings
 
-## Environment Variables
-
-```bash
-# Neo4j Aura
-NEO4J_URI=neo4j+s://<instance-id>.databases.neo4j.io
-NEO4J_USERNAME=<instance-id>
-NEO4J_PASSWORD=<password>
-NEO4J_DATABASE=<instance-id>
-
-# Query LLM — pick one
-LLM_PROVIDER=openai               # or: anthropic
-OPENAI_API_KEY=sk-...
-QUERY_LLM_MODEL=gpt-4o-mini       # optional default
-
-ANTHROPIC_API_KEY=sk-ant-...      # if using Anthropic
-ANTHROPIC_MODEL=claude-sonnet-4-6
-
-# Local LLM (pipeline extraction)
-OLLAMA_BASE_URL=http://localhost:11434
-OLLAMA_MODEL=mistral:7b
-
-# Dashboard
-FINGRAPH_API_URL=http://localhost:8000
-
-# Google Sheets backup (optional)
-GOOGLE_SERVICE_ACCOUNT_JSON=dont_commit_me/service_account.json
-GOOGLE_SHEETS_SPREADSHEET_ID=<sheet-id>
-```
+Optional settings (Claude instead of OpenAI, Google Sheets backup, admin token, public deployment) are explained in [.env.example](.env.example).
 
 ---
 
