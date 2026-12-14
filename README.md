@@ -6,7 +6,7 @@ FinGraph answers questions like this. It maps how global tech companies connect 
 
 ![Map of global tech companies and their Taiwan suppliers](UI_Screenshots/graph-explorer.png)
 
-## Why I built it
+## Why it exists
 
 One product launch at Apple or NVIDIA can affect many companies in Taiwan, from chip makers to the factories that assemble the servers. Working out who is connected to whom usually takes industry knowledge or hours of reading. FinGraph keeps those connections in one place, so you can ask instead.
 
