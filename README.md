@@ -18,19 +18,13 @@ One product launch at Apple or NVIDIA can affect many companies in Taiwan, from 
 
 Type a question such as *"NVIDIA發表新GPU，哪些台灣公司會受惠？"* and get a ranked list of companies, each with a short reason and the connection behind it.
 
-![A question about NVIDIA's new GPU, with TSMC ranked first](UI_Screenshots/query.png)
-
 ### Explore the supply chain
 
 Browse about 2,350 companies and see who supplies whom, and where each company sits across eight tech industries, from chip design to final assembly.
 
-![Map of global tech companies and their Taiwan suppliers](UI_Screenshots/graph-explorer.png)
-
 ### Follow the news that matters
 
 FinGraph reads Chinese and English financial news and filters out most of what is unrelated to tech supply chains. An "AI signal light" (AI 景氣燈號) sums up whether recent policy news looks warm or cool for the industry.
-
-![News feed with the AI signal light at the top](UI_Screenshots/news-feed.png)
 
 ## How it works
 
@@ -100,7 +94,7 @@ This reads up to three articles per news feed. Run it again whenever you want ne
 
 ## Good to know
 
-- This is a portfolio project. There is no online demo; the screenshots come from local runs on real data.
+- This is a portfolio project. There is no online demo; the recording comes from a local run on real data.
 - Supplier links cover the largest customers, such as NVIDIA and Apple, so answers about smaller companies are thinner.
 - News filtering and rankings use AI and can be wrong. Nothing here is investment advice.
 
