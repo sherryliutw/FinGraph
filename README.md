@@ -2,7 +2,7 @@
 
 > Ask a question in Chinese, English, or mixed — get a ranked list of impacted companies with bilingual reasoning chains backed by a knowledge graph.
 
-*This is a portfolio project. There is no hosted demo; the screenshots below come from a local run on real data in December 2026.*
+*This is a portfolio project. There is no hosted demo; the screenshots come from local runs on real data.*
 
 ```
 "NVIDIA released new Blackwell GPUs — which Taiwan supply chain companies will benefit?"
