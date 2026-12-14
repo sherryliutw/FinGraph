@@ -149,7 +149,7 @@ Edge confidence model: `0.8–1.0` for verified filings and supplier lists → `
 ### 1. Clone and configure
 
 ```bash
-git clone https://github.com/Zenlyst/FinGraph.git
+git clone https://github.com/sherryliutw/FinGraph.git
 cd FinGraph
 cp .env.example .env
 # Edit .env with your Neo4j URI, password, and API keys
