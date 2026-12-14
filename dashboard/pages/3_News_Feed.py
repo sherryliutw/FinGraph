@@ -24,6 +24,22 @@ render_sidebar_settings()
 st.title("📰 News Feed")
 st.caption("Recent crawled events from English and Chinese sources.")
 
+_LIGHTS = {
+    "red": "🔴 紅燈 Overheating",
+    "yellow-red": "🟠 黃紅燈 Warming",
+    "green": "🟢 綠燈 Stable",
+    "yellow-blue": "🟡 黃藍燈 Cooling",
+    "blue": "🔵 藍燈 Downturn",
+}
+signal = api_get("/signal")
+if not show_api_error(signal) and "light" in signal:
+    st.metric(
+        "AI 景氣燈號",
+        _LIGHTS.get(signal["light"], "⚪ Not enough data"),
+        help="Average outlook of company and national policy news, not investment advice.",
+    )
+    st.caption(f"{signal['events']} policy events in the last {signal['days']} days")
+
 # English keywords — matched with regex word boundaries to avoid substring traps
 # (e.g. "ai" shouldn't match "rem*ai*ns", "ase" shouldn't match "incre*ase*").
 _EN_KEYWORDS = (
@@ -76,6 +92,9 @@ with st.sidebar:
         "M&A", "partnership", "scandal", "supply_chain_shift",
     ]
     type_filter  = st.selectbox("Event type", event_types)
+    category_filter = st.selectbox(
+        "News category", ["All", "product", "company_policy", "national_policy"]
+    )
     max_events   = st.slider("Max events shown", 10, 100, 30, 10)
 
 # ── Fetch events ───────────────────────────────────────────────────────────────
@@ -106,6 +125,8 @@ for e in events_raw:
     if lang_code and p.get("language") != lang_code:
         continue
     if type_filter != "All" and p.get("event_type") != type_filter:
+        continue
+    if category_filter != "All" and p.get("category") != category_filter:
         continue
     if topic_filter == "AI / Semiconductor" and not _is_ai_semi_event(p):
         continue
@@ -188,6 +209,8 @@ for event_node in events:
         with col_r:
             st.markdown(f"**Language:** {lang_flag} {language.upper()}")
             st.markdown(f"**Type:** {evt_type}")
+            if p.get("category"):
+                st.markdown(f"**Category:** {p['category']}")
             if sentiment is not None:
                 direction = "Positive" if sentiment > 0.1 else ("Negative" if sentiment < -0.1 else "Neutral")
                 st.markdown(f"**Sentiment:** {direction} ({sentiment:+.2f})")

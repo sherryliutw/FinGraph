@@ -224,7 +224,8 @@ def upsert_event(conn: Neo4jConnection, event: Event) -> None:
         e.language       = $language,
         e.published_at   = $published_at,
         e.event_type     = $event_type,
-        e.sentiment_score = $sentiment_score
+        e.sentiment_score = $sentiment_score,
+        e.category       = $category
     """
     conn.write(cypher, {
         "source_url": event.source_url,
@@ -234,6 +235,7 @@ def upsert_event(conn: Neo4jConnection, event: Event) -> None:
         "published_at": event.published_at,
         "event_type": event.event_type.value,
         "sentiment_score": event.sentiment_score,
+        "category": event.category.value if event.category else None,
     })
 
 

@@ -209,7 +209,7 @@ def extract_entities(article: Article) -> ExtractionResult:
     Returns an ExtractionResult (empty body on Ollama failure — never crashes).
     """
     extractor = ArticleExtractor()
-    result = extractor.extract(article)
+    result = extractor.process(article)
     return result
 
 
