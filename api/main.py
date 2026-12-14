@@ -22,14 +22,16 @@ import csv
 import io
 import json
 import logging
+import os
 import re
 import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Literal
 
 import httpx
-from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.models import (
@@ -71,7 +73,7 @@ from pipeline.query import run_query
 
 logger = logging.getLogger(__name__)
 
-# ── Pipeline state (in-memory, single-process) ────────────────────────────────
+# ── Pipeline state — in-memory + persisted to disk so it survives restarts ───
 
 _pipeline_lock = threading.Lock()
 _pipeline_state: dict[str, Any] = {
@@ -81,12 +83,65 @@ _pipeline_state: dict[str, Any] = {
 }
 
 
+def _state_file() -> Path:
+    return Path(settings.pipeline_state_path)
+
+
+def _load_pipeline_state() -> None:
+    """Read persisted state on startup. A 'running' status from a previous
+    process is stale — coerce to 'failed' so the next visitor sees the truth."""
+    path = _state_file()
+    if not path.exists():
+        return
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        logger.warning("Could not read pipeline state from %s: %s", path, exc)
+        return
+    if loaded.get("status") == "running":
+        loaded["status"] = "failed"
+        last_stats = loaded.get("last_stats") or {}
+        errors = list(last_stats.get("errors") or [])
+        errors.append("Process restarted while pipeline was running.")
+        last_stats["errors"] = errors
+        loaded["last_stats"] = last_stats
+    _pipeline_state.update(loaded)
+
+
+def _save_pipeline_state() -> None:
+    """Write current state to disk. Caller must hold _pipeline_lock."""
+    path = _state_file()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        tmp.write_text(json.dumps(_pipeline_state, default=str), encoding="utf-8")
+        os.replace(tmp, path)
+    except Exception as exc:
+        logger.warning("Could not persist pipeline state to %s: %s", path, exc)
+
+
+# ── Admin auth dependency ─────────────────────────────────────────────────────
+
+def require_admin(x_admin_token: str | None = Header(default=None)) -> None:
+    """Reject the request unless X-Admin-Token matches settings.admin_token.
+
+    When admin_token is empty (dev/local), no check is enforced — useful for
+    `uvicorn --reload` and the test suite. In production, set ADMIN_TOKEN in .env.
+    """
+    expected = settings.admin_token
+    if not expected:
+        return
+    if not x_admin_token or x_admin_token != expected:
+        raise HTTPException(status_code=401, detail="Admin token required.")
+
+
 # ── Application lifespan ──────────────────────────────────────────────────────
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     logger.info("FinGraph API starting up")
+    _load_pipeline_state()
     yield
     logger.info("FinGraph API shutting down")
 
@@ -101,10 +156,16 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS — allow Streamlit dashboard and local dev
+# CORS — defaults to "*" for local dev. In production set CORS_ORIGINS in .env
+# to the dashboard's public origin (e.g. https://fingraph.example.com).
+_cors_origins: list[str] = (
+    [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
+    if settings.cors_origins
+    else ["*"]
+)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],          # tighten in production
+    allow_origins=_cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -312,7 +373,12 @@ def _write_supply_edges(edges_data: list[dict[str, Any]], source_filename: str) 
     return written, warnings
 
 
-@app.post("/upload/supplier-list", response_model=SupplierListResponse, tags=["Upload"])
+@app.post(
+    "/upload/supplier-list",
+    response_model=SupplierListResponse,
+    tags=["Upload"],
+    dependencies=[Depends(require_admin)],
+)
 async def upload_supplier_list(file: UploadFile = File(...)) -> SupplierListResponse:
     """
     Upload a CSV or PDF supplier list.
@@ -405,6 +471,7 @@ def _run_pipeline_background(max_articles: int | None, skip_export: bool) -> Non
     with _pipeline_lock:
         _pipeline_state["status"] = "running"
         _pipeline_state["last_run_at"] = datetime.now(timezone.utc).isoformat()
+        _save_pipeline_state()
 
     try:
         stats = pipeline_run(
@@ -426,6 +493,7 @@ def _run_pipeline_background(max_articles: int | None, skip_export: bool) -> Non
                 export_ok=stats.export_ok,
                 errors=stats.errors,
             ).model_dump()
+            _save_pipeline_state()
     except Exception as exc:
         logger.error("Background pipeline failed: %s", exc)
         with _pipeline_lock:
@@ -433,9 +501,15 @@ def _run_pipeline_background(max_articles: int | None, skip_export: bool) -> Non
             _pipeline_state["last_stats"] = PipelineStatsOut(
                 errors=[str(exc)]
             ).model_dump()
+            _save_pipeline_state()
 
 
-@app.post("/pipeline/trigger", response_model=PipelineTriggerResponse, tags=["Pipeline"])
+@app.post(
+    "/pipeline/trigger",
+    response_model=PipelineTriggerResponse,
+    tags=["Pipeline"],
+    dependencies=[Depends(require_admin)],
+)
 def trigger_pipeline(
     req: PipelineTriggerRequest,
     background_tasks: BackgroundTasks,
@@ -452,6 +526,7 @@ def trigger_pipeline(
                 message="Pipeline is already running. Check /pipeline/status.",
             )
         _pipeline_state["status"] = "running"
+        _save_pipeline_state()
 
     background_tasks.add_task(
         _run_pipeline_background,
@@ -625,6 +700,7 @@ def browse_edges(
     "/graph/node/{node_id}/confirm",
     response_model=ConfirmEdgeResponse,
     tags=["Graph"],
+    dependencies=[Depends(require_admin)],
 )
 def confirm_edge(node_id: str, req: ConfirmEdgeRequest) -> ConfirmEdgeResponse:
     """
@@ -770,7 +846,12 @@ def submit_feedback(req: FeedbackRequest) -> FeedbackResponse:
 
 # ── POST /export/sheets ───────────────────────────────────────────────────────
 
-@app.post("/export/sheets", response_model=ExportSheetsResponse, tags=["Export"])
+@app.post(
+    "/export/sheets",
+    response_model=ExportSheetsResponse,
+    tags=["Export"],
+    dependencies=[Depends(require_admin)],
+)
 def export_sheets() -> ExportSheetsResponse:
     """
     Trigger a manual Google Sheets backup export.

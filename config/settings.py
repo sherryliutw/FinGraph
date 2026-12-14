@@ -52,6 +52,19 @@ class Settings(BaseSettings):
 
     # Pipeline
     pipeline_log_level: str = Field(default="INFO")
+    pipeline_state_path: str = Field(
+        default="data/pipeline_state.json",
+        description="Path to persist pipeline run state across restarts",
+    )
+
+    # Admin gate — protects write endpoints (upload, pipeline trigger, confirm, export).
+    # When empty, write endpoints are open (dev mode). Set in production.
+    admin_token: str = Field(default="", description="Bearer token for admin-only endpoints")
+
+    # CORS — comma-separated origins. Empty means "allow all" (dev mode).
+    # Production should set this to the dashboard's public origin, e.g.:
+    #   CORS_ORIGINS=https://fingraph.example.com
+    cors_origins: str = Field(default="", description="Allowed CORS origins, comma-separated")
 
 
 settings = Settings()

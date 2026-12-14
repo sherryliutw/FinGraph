@@ -39,9 +39,27 @@ from pyvis.network import Network
 
 DEFAULT_API_URL = os.getenv("FINGRAPH_API_URL", "http://localhost:8000")
 
+# Optional admin token — populated either from FINGRAPH_ADMIN_TOKEN env var
+# (the operator's machine) or from a ?admin=<token> URL parameter.
+DEFAULT_ADMIN_TOKEN = os.getenv("FINGRAPH_ADMIN_TOKEN", "")
+
 
 def _api_url() -> str:
     return st.session_state.get("api_url", DEFAULT_API_URL)
+
+
+def _admin_token() -> str:
+    return st.session_state.get("admin_token", DEFAULT_ADMIN_TOKEN)
+
+
+def is_admin() -> bool:
+    """True when the user has supplied an admin token (env, query param, or sidebar)."""
+    return bool(_admin_token())
+
+
+def _admin_headers() -> dict[str, str]:
+    tok = _admin_token()
+    return {"X-Admin-Token": tok} if tok else {}
 
 
 # ── Visual constants ───────────────────────────────────────────────────────────
@@ -130,7 +148,7 @@ def format_company_inline(props: dict) -> str:
 def api_get(path: str, params: dict | None = None) -> Any:
     url = _api_url()
     try:
-        r = requests.get(f"{url}{path}", params=params, timeout=30)
+        r = requests.get(f"{url}{path}", params=params, headers=_admin_headers(), timeout=30)
         r.raise_for_status()
         return r.json()
     except requests.exceptions.ConnectionError:
@@ -146,11 +164,12 @@ def api_get(path: str, params: dict | None = None) -> Any:
 
 def api_post(path: str, json_body: dict | None = None, files=None) -> Any:
     url = _api_url()
+    headers = _admin_headers()
     try:
         if files:
-            r = requests.post(f"{url}{path}", files=files, timeout=120)
+            r = requests.post(f"{url}{path}", files=files, headers=headers, timeout=120)
         else:
-            r = requests.post(f"{url}{path}", json=json_body, timeout=120)
+            r = requests.post(f"{url}{path}", json=json_body, headers=headers, timeout=120)
         r.raise_for_status()
         return r.json()
     except requests.exceptions.ConnectionError:
@@ -175,7 +194,22 @@ def show_api_error(result: Any) -> bool:
 
 # ── Sidebar settings (call at top of each page) ────────────────────────────────
 
+def _adopt_admin_token_from_url() -> None:
+    """If the URL has ?admin=<token>, copy it into session_state once per session."""
+    try:
+        params = st.query_params
+        token = params.get("admin")
+    except Exception:
+        return
+    if token and not st.session_state.get("admin_token"):
+        st.session_state["admin_token"] = token
+
+
 def render_sidebar_settings() -> None:
+    """Sidebar settings expander. Visible to everyone, but the admin-token
+    controls only render once the visitor is already authenticated, so casual
+    visitors don't see any hint that admin functionality exists."""
+    _adopt_admin_token_from_url()
     with st.sidebar:
         st.markdown("---")
         with st.expander("Settings", expanded=False):
@@ -187,6 +221,16 @@ def render_sidebar_settings() -> None:
             if new_url != st.session_state.get("api_url", DEFAULT_API_URL):
                 st.session_state["api_url"] = new_url
                 st.rerun()
+
+            if is_admin():
+                st.success("Admin mode enabled")
+                if st.button("Sign out", key="_admin_signout"):
+                    st.session_state.pop("admin_token", None)
+                    try:
+                        st.query_params.clear()
+                    except Exception:
+                        pass
+                    st.rerun()
 
 
 # ── PyVis options ──────────────────────────────────────────────────────────────
