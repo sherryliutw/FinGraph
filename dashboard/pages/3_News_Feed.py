@@ -32,7 +32,7 @@ _LIGHTS = {
     "blue": "🔵 藍燈 Downturn",
 }
 signal = api_get("/signal")
-if not show_api_error(signal) and "light" in signal:
+if not show_api_error(signal):
     st.metric(
         "AI 景氣燈號",
         _LIGHTS.get(signal["light"], "⚪ Not enough data"),
@@ -138,7 +138,7 @@ events.sort(key=lambda e: e.get("properties", {}).get("published_at") or "", rev
 # ── Pre-fetch TRIGGERED_BY edges for impact lookup ─────────────────────────────
 
 with st.spinner("Loading supply chain connections…"):
-    edges_resp = api_get("/graph/edges", {"type": "TRIGGERED_BY", "limit": 200})
+    edges_resp = api_get("/graph/edges", {"type": "TRIGGERED_BY", "limit": 100})
 
 triggered_edges = edges_resp.get("edges", []) if not show_api_error(edges_resp) else []
 

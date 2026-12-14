@@ -139,12 +139,13 @@ def _fetch_existing_urls(conn: Neo4jConnection) -> set[str]:
 
 
 def _dedup_within_batch(articles: list[Article]) -> list[Article]:
-    """Remove exact duplicates within the current crawl batch (by content_hash)."""
-    seen: set[str] = set()
+    """Keep one copy per source and headline: feeds list the same story under several URLs."""
+    seen: set[tuple[str, str]] = set()
     unique: list[Article] = []
     for a in articles:
-        if a.content_hash not in seen:
-            seen.add(a.content_hash)
+        key = (a.source, a.title)
+        if key not in seen:
+            seen.add(key)
             unique.append(a)
     return unique
 

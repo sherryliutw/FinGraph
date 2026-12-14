@@ -186,8 +186,10 @@ def api_post(path: str, json_body: dict | None = None, files=None) -> Any:
 def show_api_error(result: Any) -> bool:
     """Display a Streamlit error if `result` is a dict with an 'error' key.
     Returns True if an error was shown so callers can st.stop()."""
-    if isinstance(result, dict) and "error" in result:
-        st.error(f"**API error:** {result['error']}")
+    # FastAPI reports HTTP errors as {"detail": ...}
+    error = isinstance(result, dict) and (result.get("error") or result.get("detail"))
+    if error:
+        st.error(f"**API error:** {error}")
         return True
     return False
 

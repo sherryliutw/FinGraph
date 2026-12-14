@@ -38,6 +38,14 @@ Categories:
   other           - everything else: stock price moves, analyst ratings, routine
                     earnings, general market news, non-tech industries
 
+Classify by what actually HAPPENED, not by which topics are mentioned. These are
+always "other", even when they mention AI or chips:
+  - share price moves, hot-stock columns, trading flows
+  - funds and ETFs: fundraising, dividends, holdings
+  - opinions, warnings, forecasts or interviews with no concrete decision
+company_policy needs a decision made by a tech or chip company itself.
+national_policy needs an action taken or formally proposed by a government.
+
 If unsure whether the news is about tech or semiconductors, choose "other".
 
 Examples:
@@ -49,6 +57,10 @@ Examples:
     -> {"category": "national_policy", "ai_outlook": -0.5, "summary": "The US tightened chip export limits on China."}
   "中國研發自己的AI晶片，減少對台灣依賴"
     -> {"category": "national_policy", "ai_outlook": -0.4, "summary": "China is developing its own AI chips to rely less on Taiwan."}
+  "AI題材發酵，某光電股跳空漲停"
+    -> {"category": "other", "ai_outlook": 0.0, "summary": "An optoelectronics stock hit its daily limit."}
+  "Tech CEO warns AI regulation is falling behind"
+    -> {"category": "other", "ai_outlook": 0.0, "summary": "A tech CEO voiced concern about AI regulation."}
   "台股收盤上漲百點，金融股領漲"
     -> {"category": "other", "ai_outlook": 0.0, "summary": "Taiwan stocks rose, led by financials."}
 """
