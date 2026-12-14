@@ -4,10 +4,6 @@
 config/google_service_account.json
 dont_commit_me/
 
-# ─── Tests (kept local only) ─────────────────────────────────────────────────
-tests/
-conftest.py
-
 # ─── Local-only directories ──────────────────────────────────────────────────
 .claude/
 prototypes/
