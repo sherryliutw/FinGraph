@@ -4,7 +4,9 @@
 
 FinGraph answers questions like this. It maps how global tech companies connect to their suppliers in Taiwan, then explains which companies a piece of news could affect and why. You can ask in Chinese, English, or a mix of both.
 
-![Map of global tech companies and their Taiwan suppliers](UI_Screenshots/graph-explorer.png)
+![Demo: asking which Taiwan companies benefit from a new NVIDIA GPU, then seeing the ranked companies and a graph](UI_Screenshots/demo.gif)
+
+*Loading time is cut from this recording.*
 
 ## Why it exists
 
@@ -21,6 +23,8 @@ Type a question such as *"NVIDIA發表新GPU，哪些台灣公司會受惠？"* 
 ### Explore the supply chain
 
 Browse about 2,350 companies and see who supplies whom, and where each company sits across eight tech industries, from chip design to final assembly.
+
+![Map of global tech companies and their Taiwan suppliers](UI_Screenshots/graph-explorer.png)
 
 ### Follow the news that matters
 
