@@ -263,18 +263,5 @@ else:
             if (edge.get("from_node", {}).get("source_url") or "") == sel_url
         ]
 
-        # Add target entity nodes (may not be in events list)
-        added_targets: set[str] = set()
-        for edge in pseudo_edges:
-            to_p = edge.get("to_node", {})
-            key  = to_p.get("canonical_name_en") or to_p.get("name_en") or ""
-            if key and key not in added_targets:
-                pseudo_nodes.append({
-                    "element_id": key,
-                    "labels": ["Company"],
-                    "properties": to_p,
-                })
-                added_targets.add(key)
-
         html = build_explorer_graph(pseudo_nodes, pseudo_edges)
         render_graph(html, height=380)
