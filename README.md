@@ -6,7 +6,6 @@ FinGraph answers questions like this. It maps how global tech companies connect 
 
 ![Demo: asking which Taiwan companies benefit from a new NVIDIA GPU, then seeing the ranked companies and a graph](UI_Screenshots/demo.gif)
 
-*Loading time is cut from this recording.*
 
 ## Why it exists
 
